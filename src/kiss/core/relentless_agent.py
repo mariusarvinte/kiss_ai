@@ -70,6 +70,7 @@ Read relevant portions of the file using your tools:
 - Call finish(result="detailed summary of work done so far").
 """
 
+
 def _prior_sessions_section(summaries: list[str]) -> str:
     """Join prior session summaries into "### Previous Session N" markdown sections."""
     return "\n\n---\n\n".join(
@@ -123,12 +124,16 @@ class RelentlessAgent(Base):
         printer: Printer | None = None,
         verbose: bool | None = None,
     ) -> None:
-        default_work_dir = str(Path(config_module.artifact_dir).resolve() / "kiss_workdir")
+        default_work_dir = str(
+            Path(config_module.artifact_dir).resolve() / "kiss_workdir"
+        )
 
         self.work_dir = str(Path(work_dir or default_work_dir).resolve())
         Path(self.work_dir).mkdir(parents=True, exist_ok=True)
 
-        self.max_sub_sessions = max_sub_sessions if max_sub_sessions is not None else 10000
+        self.max_sub_sessions = (
+            max_sub_sessions if max_sub_sessions is not None else 10000
+        )
         self.max_steps = max_steps if max_steps is not None else 100
         self.max_budget = max_budget if max_budget is not None else 200.0
         self.model_name = model_name if model_name is not None else "claude-opus-4-6"
@@ -310,8 +315,14 @@ class RelentlessAgent(Base):
                     tmp_dir = Path(self.work_dir) / "tmp"
                     tmp_dir.mkdir(parents=True, exist_ok=True)
                     trajectory_path = tmp_dir / f"trajectory_{session}.json"
-                    trajectory_path.write_text(executor.get_trajectory(), encoding="utf-8")
-                    _stop_ev = getattr(self.printer, "stop_event", None) if self.printer else None
+                    trajectory_path.write_text(
+                        executor.get_trajectory(), encoding="utf-8"
+                    )
+                    _stop_ev = (
+                        getattr(self.printer, "stop_event", None)
+                        if self.printer
+                        else None
+                    )
                     # Lazy import avoids the package cycle
                     # relentless_agent -> sorcar.__init__ -> sorcar_agent ->
                     # relentless_agent during a fresh direct import.
@@ -386,7 +397,9 @@ class RelentlessAgent(Base):
                     logger.debug("Exception caught", exc_info=True)
                     summary_text = f"Agent failed: {exc}"
                 finally:
-                    if trajectory_path and trajectory_path.exists():  # pragma: no branch
+                    if (
+                        trajectory_path and trajectory_path.exists()
+                    ):  # pragma: no branch
                         trajectory_path.unlink()
                 result = finish(False, True, summary_text)
 
@@ -425,8 +438,7 @@ class RelentlessAgent(Base):
                         # so the merged Result panel isn't collapsed
                         # into a single "Previous Sessions" block.
                         payload["summary"] = (
-                            f"{prior_section}\n\n---\n\n### Final Session\n"
-                            "(no summary)"
+                            f"{prior_section}\n\n---\n\n### Final Session\n(no summary)"
                         )
                     result = yaml.dump(payload, sort_keys=False)
                     # The inner ``KISSAgent`` already emitted a per-session
@@ -446,8 +458,7 @@ class RelentlessAgent(Base):
                 summaries.append(summary)
 
                 all_summaries = "\n\n---\n\n".join(
-                    f"### Attempt {i + 1}\n{s}"
-                    for i, s in enumerate(summaries)
+                    f"### Attempt {i + 1}\n{s}" for i, s in enumerate(summaries)
                 )
                 progress_section = CONTINUATION_PROMPT.format(
                     progress_text=all_summaries,

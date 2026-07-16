@@ -13,9 +13,7 @@ import yaml
 from kiss.core import config as config_module
 
 
-def substitute_prompt_args(
-    template: str, arguments: dict[str, str] | None
-) -> str:
+def substitute_prompt_args(template: str, arguments: dict[str, str] | None) -> str:
     """Substitute ``{key}`` placeholders in *template* in a single pass.
 
     Unlike ``str.format()``, literal braces in the template (JSON, code,
@@ -36,12 +34,8 @@ def substitute_prompt_args(
     """
     if not arguments:
         return template
-    pattern = re.compile(
-        "|".join(re.escape("{" + key + "}") for key in arguments)
-    )
-    return pattern.sub(
-        lambda m: str(arguments[m.group(0)[1:-1]]), template
-    )
+    pattern = re.compile("|".join(re.escape("{" + key + "}") for key in arguments))
+    return pattern.sub(lambda m: str(arguments[m.group(0)[1:-1]]), template)
 
 
 def config_to_dict() -> dict[Any, Any]:
@@ -64,7 +58,9 @@ def config_to_dict() -> dict[Any, Any]:
                 for k in obj.__dict__.keys()
                 if "API_KEY" not in k
             }
-        return obj  # pragma: no cover – all config values have __dict__ or are primitives
+        return (
+            obj  # pragma: no cover – all config values have __dict__ or are primitives
+        )
 
     return cast(dict[Any, Any], convert_to_json(config_module.DEFAULT_CONFIG))
 

@@ -256,7 +256,9 @@ class ConsolePrinter(Printer):
             # A ``progressMessage`` (the dim subtitle on the webview
             # toast) is rendered below the main message in dim yellow.
             severity = str(kwargs.get("severity", "info")).lower()
-            border, label = _NOTIFICATION_STYLES.get(severity, _NOTIFICATION_STYLES["info"])
+            border, label = _NOTIFICATION_STYLES.get(
+                severity, _NOTIFICATION_STYLES["info"]
+            )
             message = str(content) if content is not None else ""
             parts: list[Any] = [Text(message, style="yellow")]
             progress_message = kwargs.get("progress_message") or ""
@@ -338,7 +340,13 @@ class ConsolePrinter(Printer):
             parts.append(Syntax(str(command), "bash", theme="monokai", word_wrap=True))
         if content := tool_input.get("content"):
             parts.append(
-                Syntax(str(content), lang, theme="monokai", line_numbers=True, word_wrap=True)
+                Syntax(
+                    str(content),
+                    lang,
+                    theme="monokai",
+                    line_numbers=True,
+                    word_wrap=True,
+                )
             )
 
         old_string = tool_input.get("old_string")
@@ -473,7 +481,9 @@ class ConsolePrinter(Printer):
             for block in message.content:
                 if hasattr(block, "is_error") and hasattr(block, "content"):
                     content = (
-                        block.content if isinstance(block.content, str) else str(block.content)
+                        block.content
+                        if isinstance(block.content, str)
+                        else str(block.content)
                     )
                     self._flush_newline()
                     self._print_tool_result(content, is_error=bool(block.is_error))

@@ -159,7 +159,9 @@ def responses_items_to_chat_messages(conversation: list[Any]) -> list[Any]:
                 "type": "function",
                 "function": {
                     "name": item.get("name", ""),
-                    "arguments": args if isinstance(args, str) else json.dumps(args or {}),
+                    "arguments": args
+                    if isinstance(args, str)
+                    else json.dumps(args or {}),
                 },
             }
             prev = out[-1] if out else None
@@ -180,7 +182,9 @@ def responses_items_to_chat_messages(conversation: list[Any]) -> list[Any]:
                 {
                     "role": "tool",
                     "tool_call_id": item.get("call_id", ""),
-                    "content": output if isinstance(output, str) else json.dumps(output),
+                    "content": output
+                    if isinstance(output, str)
+                    else json.dumps(output),
                 }
             )
             continue
@@ -191,7 +195,8 @@ def responses_items_to_chat_messages(conversation: list[Any]) -> list[Any]:
             continue
         content = item.get("content")
         if isinstance(content, list) and any(
-            isinstance(p, dict) and p.get("type") in _RESPONSES_PART_TYPES for p in content
+            isinstance(p, dict) and p.get("type") in _RESPONSES_PART_TYPES
+            for p in content
         ):
             converted: dict[str, Any] = {
                 "role": role,
@@ -240,7 +245,9 @@ class Attachment:
         """
         file_path = Path(path)
         mime_type, _ = mimetypes.guess_type(str(file_path))
-        if mime_type is None:  # pragma: no cover – mimetypes knows all supported extensions
+        if (
+            mime_type is None
+        ):  # pragma: no cover – mimetypes knows all supported extensions
             suffix = file_path.suffix.lower()
             mime_map = {
                 ".jpg": "image/jpeg",
@@ -557,7 +564,9 @@ class Model(ABC):
     __repr__ = __str__
 
     @abstractmethod
-    def initialize(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
+    def initialize(
+        self, prompt: str, attachments: list[Attachment] | None = None
+    ) -> None:
         """Initializes the conversation with an initial user prompt.
 
         Args:
@@ -711,7 +720,9 @@ class Model(ABC):
         pass  # pragma: no cover
 
     @abstractmethod
-    def get_embedding(self, text: str, embedding_model: str | None = None) -> list[float]:
+    def get_embedding(
+        self, text: str, embedding_model: str | None = None
+    ) -> list[float]:
         """Generates an embedding vector for the given text.
 
         Args:
@@ -746,8 +757,10 @@ class Model(ABC):
         Returns:
             list[dict[str, Any]]: The resolved OpenAI-format tool schema list.
         """
-        return tools_schema if tools_schema is not None else self._build_openai_tools_schema(
-            function_map
+        return (
+            tools_schema
+            if tools_schema is not None
+            else self._build_openai_tools_schema(function_map)
         )
 
     # =========================================================================
@@ -865,7 +878,9 @@ class Model(ABC):
             non_none_args = [a for a in args if a is not type(None)]
             if len(non_none_args) == 1:
                 return self._python_type_to_json_schema(non_none_args[0])
-            return {"anyOf": [self._python_type_to_json_schema(a) for a in non_none_args]}
+            return {
+                "anyOf": [self._python_type_to_json_schema(a) for a in non_none_args]
+            }
 
         if origin is list:
             if args:
@@ -910,7 +925,9 @@ class CLITextModel(Model):
     _cli_model_name = "CLITextModel"
     _cli_logger = logger
 
-    def initialize(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
+    def initialize(
+        self, prompt: str, attachments: list[Attachment] | None = None
+    ) -> None:
         """Initialize the conversation with an initial user prompt.
 
         Args:
@@ -973,7 +990,9 @@ class CLITextModel(Model):
         self.model_config = config
         return original_config
 
-    def get_embedding(self, text: str, embedding_model: str | None = None) -> list[float]:
+    def get_embedding(
+        self, text: str, embedding_model: str | None = None
+    ) -> list[float]:
         """Not supported — the CLI transports do not provide embeddings.
 
         Raises:
@@ -1010,7 +1029,9 @@ def _build_text_based_tools_prompt(function_map: dict[str, Callable[..., Any]]) 
 
         params_str = "\n".join(params) if params else "    (no parameters)"
         first_line = doc.split("\n")[0]
-        tools_desc.append(f"- **{func_name}**: {first_line}\n  Parameters:\n{params_str}")
+        tools_desc.append(
+            f"- **{func_name}**: {first_line}\n  Parameters:\n{params_str}"
+        )
 
     return f"""
 ## Available Tools

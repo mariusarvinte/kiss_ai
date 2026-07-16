@@ -289,7 +289,9 @@ class KISSAgent(Base):
             tools.append(self.finish)
 
         self._add_functions(tools)
-        self._cached_tools_schema = self.model._build_openai_tools_schema(self.function_map)
+        self._cached_tools_schema = self.model._build_openai_tools_schema(
+            self.function_map
+        )
 
     def _run_non_agentic(self) -> str:
         """Run a single generation without tools.
@@ -304,7 +306,9 @@ class KISSAgent(Base):
         self._update_tokens_and_budget_from_response(response)
         usage_info_str = self._get_usage_info_string()
         self._add_message(
-            "model", response_text + "\n```text\n" + usage_info_str + "\n```\n", start_timestamp
+            "model",
+            response_text + "\n```text\n" + usage_info_str + "\n```\n",
+            start_timestamp,
         )
         if response_text and self.printer:
             self.printer.print(
@@ -347,6 +351,7 @@ class KISSAgent(Base):
             model, or the one-shot guard has already been consumed.
         """
         from kiss.core.models.model_info import get_fallback_model
+
         if self._fallback_used:
             return None
         new_name = get_fallback_model(self.model_name)
@@ -374,7 +379,9 @@ class KISSAgent(Base):
         self.model = new_model
         old_name = self.model_name
         self.model_name = new_name
-        self._cached_tools_schema = self.model._build_openai_tools_schema(self.function_map)
+        self._cached_tools_schema = self.model._build_openai_tools_schema(
+            self.function_map
+        )
         self._fallback_used = True
         if self.printer:
             self.printer.print(
@@ -440,7 +447,9 @@ class KISSAgent(Base):
                         f"Agent {self.name} failed with {consecutive_errors} "
                         f"consecutive errors. Last error: {e}"
                     ) from e
-                content = f"Failed to get response from Model: {e}.\nPlease try again.\n"
+                content = (
+                    f"Failed to get response from Model: {e}.\nPlease try again.\n"
+                )
                 self.model.add_message_to_conversation("user", content)
                 self._add_message("user", content)
 
@@ -467,8 +476,10 @@ class KISSAgent(Base):
 
         if self.pre_step_hook is not None:
             self.pre_step_hook(self.model)
-        function_calls, response_text, response = self.model.generate_and_process_with_tools(
-            self.function_map, tools_schema=self._cached_tools_schema
+        function_calls, response_text, response = (
+            self.model.generate_and_process_with_tools(
+                self.function_map, tools_schema=self._cached_tools_schema
+            )
         )
         self._update_tokens_and_budget_from_response(response)
         usage_info = self._get_usage_info_string()
@@ -496,7 +507,9 @@ class KISSAgent(Base):
         if not function_calls:
             self._consecutive_no_tool_calls += 1
             self._add_message(
-                "model", response_text + "\n```text\n" + usage_info + "\n```\n", start_timestamp
+                "model",
+                response_text + "\n```text\n" + usage_info + "\n```\n",
+                start_timestamp,
             )
             if self._consecutive_no_tool_calls >= MAX_CONSECUTIVE_NO_TOOL_CALLS:
                 # When the model returns text content but no tool calls,
@@ -553,20 +566,26 @@ class KISSAgent(Base):
                 self._check_limits()
 
         model_content = (
-            response_text + "\n" + "\n".join(call_reprs) + "\n```text\n" + usage_info + "\n```\n"
+            response_text
+            + "\n"
+            + "\n".join(call_reprs)
+            + "\n```text\n"
+            + usage_info
+            + "\n```\n"
         )
         tool_call_timestamp = int(time.time())
         self._add_message("model", model_content, start_timestamp)
         self._add_message(
             "user",
-            "\n\n".join(f"[{name}]: {result['result']}" for name, result in function_results),
+            "\n\n".join(
+                f"[{name}]: {result['result']}" for name, result in function_results
+            ),
             tool_call_timestamp,
         )
 
         if finish_result is not None:
             logger.info(
-                "finish() called: agent=%s step=%d budget=$%.4f "
-                "tokens=%d result=%r",
+                "finish() called: agent=%s step=%d budget=$%.4f tokens=%d result=%r",
                 self.name,
                 self.step_count,
                 self.budget_used,
@@ -591,7 +610,9 @@ class KISSAgent(Base):
         function_args = _call_args(function_call)
 
         if self.printer:
-            self.printer.print(function_name, type="tool_call", tool_input=function_args)
+            self.printer.print(
+                function_name, type="tool_call", tool_input=function_args
+            )
 
         is_error = False
         try:
@@ -675,7 +696,9 @@ class KISSAgent(Base):
                 input_tokens, output_tokens, cache_read, cache_write = usage
                 cache_write_1h = 0
             else:
-                input_tokens, output_tokens, cache_read, cache_write, cache_write_1h = usage
+                input_tokens, output_tokens, cache_read, cache_write, cache_write_1h = (
+                    usage
+                )
             self.total_tokens_used += (
                 input_tokens + output_tokens + cache_read + cache_write + cache_write_1h
             )

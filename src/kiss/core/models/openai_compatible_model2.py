@@ -335,17 +335,14 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     call_id = self._pending_function_calls.pop(j)["call_id"]
                     if not call_id:
                         raise KISSError(
-                            f"Pending function_call for {func_name!r} has "
-                            "empty call_id"
+                            f"Pending function_call for {func_name!r} has empty call_id"
                         )
                     return call_id
             # No pending call_id matches ``func_name`` by name.  Silently
             # pairing a result with the wrong call_id corrupts the
             # conversation; raise so the caller fixes the mismatch
             # explicitly.
-            pending_names = [
-                p.get("name", "") for p in self._pending_function_calls
-            ]
+            pending_names = [p.get("name", "") for p in self._pending_function_calls]
             raise KISSError(
                 f"No pending function_call named {func_name!r}; "
                 f"pending calls are {pending_names!r}"
@@ -362,9 +359,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     if call_id:
                         return call_id
             if fallback_unanswered:
-                fallback_names = [
-                    p.get("name", "") for p in fallback_unanswered
-                ]
+                fallback_names = [p.get("name", "") for p in fallback_unanswered]
                 raise KISSError(
                     f"No unanswered function_call named {func_name!r}; "
                     f"unanswered calls are {fallback_names!r}"
@@ -619,9 +614,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             )
         return True
 
-    def _foreign_items_to_native_input(
-        self, conversation: list[Any]
-    ) -> list[Any]:
+    def _foreign_items_to_native_input(self, conversation: list[Any]) -> list[Any]:
         """Convert handed-off foreign conversation items to Responses items.
 
         When a live conversation is handed off from another provider's
@@ -819,12 +812,8 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         if key not in text_delta_seen and final_text:
             text_delta_seen.add(key)
             return final_text
-        if (
-            allow_suffix
-            and key in text_delta_seen
-            and final_text.startswith(old_text)
-        ):
-            return final_text[len(old_text):]
+        if allow_suffix and key in text_delta_seen and final_text.startswith(old_text):
+            return final_text[len(old_text) :]
         return ""
 
     def _slot_for_argument_event(
@@ -993,9 +982,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         response_format = kwargs.pop("response_format", None)
         if response_format is not None:
             existing_text = kwargs.get("text")
-            text_cfg = (
-                dict(existing_text) if isinstance(existing_text, dict) else {}
-            )
+            text_cfg = dict(existing_text) if isinstance(existing_text, dict) else {}
             text_cfg["format"] = self._translate_response_format_for_responses(
                 response_format
             )
@@ -1149,8 +1136,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                 name = str(item.get("name", "") or "")
                 if not name:
                     raise KISSError(
-                        "function_call item missing name for call_id "
-                        f"{call_id!r}"
+                        f"function_call item missing name for call_id {call_id!r}"
                     )
                 arguments = item.get("arguments", "")
                 if not isinstance(arguments, str):
@@ -1159,21 +1145,16 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         f"call_id {call_id!r}"
                     )
                 if call_id in seen_calls:
-                    raise KISSError(
-                        f"Duplicate function_call call_id: {call_id!r}"
-                    )
+                    raise KISSError(f"Duplicate function_call call_id: {call_id!r}")
                 seen_calls.add(call_id)
                 outstanding.append(call_id)
             elif itype == "function_call_output":
                 call_id = str(item.get("call_id", "") or "")
                 if not call_id:
-                    raise KISSError(
-                        "function_call_output item missing call_id"
-                    )
+                    raise KISSError("function_call_output item missing call_id")
                 if "output" not in item:
                     raise KISSError(
-                        "function_call_output missing output for call_id "
-                        f"{call_id!r}"
+                        f"function_call_output missing output for call_id {call_id!r}"
                     )
                 if not isinstance(item.get("output"), str):
                     raise KISSError(
@@ -1182,13 +1163,11 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     )
                 if call_id not in seen_calls:
                     raise KISSError(
-                        "function_call_output has no prior function_call: "
-                        f"{call_id!r}"
+                        f"function_call_output has no prior function_call: {call_id!r}"
                     )
                 if call_id in answered_calls:
                     raise KISSError(
-                        "Duplicate function_call_output for call_id: "
-                        f"{call_id!r}"
+                        f"Duplicate function_call_output for call_id: {call_id!r}"
                     )
                 answered_calls.add(call_id)
                 if call_id in outstanding:
@@ -1273,9 +1252,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             The kwargs dict.
         """
         self._ensure_no_pending_function_calls()
-        return self._shape_responses_kwargs(
-            input_items=self.conversation, tools=tools
-        )
+        return self._shape_responses_kwargs(input_items=self.conversation, tools=tools)
 
     # ------------------------------------------------------------------
     # Streaming
@@ -1327,10 +1304,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            if (
-                item.get("type") != "message"
-                and item.get("role") != "assistant"
-            ):
+            if item.get("type") != "message" and item.get("role") != "assistant":
                 continue
             content = item.get("content")
             if isinstance(content, str) and content.strip():
@@ -1341,9 +1315,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         continue
                     if part.get("type") not in ("output_text", "refusal"):
                         continue
-                    text = str(
-                        part.get("text") or part.get("refusal") or ""
-                    )
+                    text = str(part.get("text") or part.get("refusal") or "")
                     if text.strip():
                         return True
         return False
@@ -1531,11 +1503,10 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         in_reasoning = True
                         self._invoke_thinking_callback(True)
                     self._invoke_token_callback(final_reasoning)
-                elif (
-                    key in reasoning_delta_seen
-                    and final_reasoning.startswith(old_reasoning)
+                elif key in reasoning_delta_seen and final_reasoning.startswith(
+                    old_reasoning
                 ):
-                    suffix = final_reasoning[len(old_reasoning):]
+                    suffix = final_reasoning[len(old_reasoning) :]
                     if suffix:
                         opened_here = False
                         if not in_reasoning:
@@ -1653,9 +1624,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     # without ``output_index``).  This preserves the
                     # gateway's original output ordering on replay.
                     event_idx = self._stream_output_index(event, len(tool_calls))
-                    has_real_index = (
-                        getattr(event, "output_index", None) is not None
-                    )
+                    has_real_index = getattr(event, "output_index", None) is not None
                     if item_id and item_id in item_to_idx:
                         old_idx = item_to_idx[item_id]
                         if has_real_index and event_idx != old_idx:
@@ -1686,23 +1655,15 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         # clobbering the existing one.
                         occupant = tool_calls.get(event_idx)
                         if occupant is not None:
-                            occupant_iid = str(
-                                occupant.get("item_id", "") or ""
-                            )
-                            if (
-                                occupant_iid
-                                and item_id
-                                and occupant_iid != item_id
-                            ):
+                            occupant_iid = str(occupant.get("item_id", "") or "")
+                            if occupant_iid and item_id and occupant_iid != item_id:
                                 if not has_real_index:
                                     idx = max(tool_calls) + 1
                                     event_idx = idx
                         if has_real_index:
                             occupant = tool_calls.get(event_idx)
                             if occupant is not None:
-                                occupant_iid = str(
-                                    occupant.get("item_id", "") or ""
-                                )
+                                occupant_iid = str(occupant.get("item_id", "") or "")
                                 if occupant_iid and occupant_iid != item_id:
                                     self._relocate_slot(
                                         tool_calls,
@@ -1774,9 +1735,8 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     # individually starts with ``{`` — chunked
                     # mid-stream pieces like ``:"hi"}`` would
                     # otherwise be appended and corrupt the buffer.
-                    if (
-                        existing_arg_str == arg_delta
-                        or self._is_valid_json(existing_arg_str)
+                    if existing_arg_str == arg_delta or self._is_valid_json(
+                        existing_arg_str
                     ):
                         arg_delta = ""
                 slot["arguments"] += arg_delta
@@ -1811,9 +1771,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         in_reasoning = False
                         self._invoke_thinking_callback(False)
                     item_id = str(getattr(item, "id", "") or "")
-                    has_real_index = (
-                        getattr(event, "output_index", None) is not None
-                    )
+                    has_real_index = getattr(event, "output_index", None) is not None
                     real_idx = self._stream_output_index(event, len(tool_calls))
                     if item_id and item_id in item_to_idx:
                         old_idx = item_to_idx[item_id]
@@ -1843,14 +1801,8 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                         if has_real_index:
                             occupant = tool_calls.get(real_idx)
                             if occupant is not None:
-                                occupant_iid = str(
-                                    occupant.get("item_id", "") or ""
-                                )
-                                if (
-                                    occupant_iid
-                                    and item_id
-                                    and occupant_iid != item_id
-                                ):
+                                occupant_iid = str(occupant.get("item_id", "") or "")
+                                if occupant_iid and item_id and occupant_iid != item_id:
                                     self._relocate_slot(
                                         tool_calls,
                                         item_to_idx,
@@ -1971,8 +1923,8 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         # caller (``generate_and_process_with_tools``) can insert a
         # synthetic assistant message at its true position when the
         # terminal ``response.output`` omits the message item.
-        all_text_keys = (
-            set(text_part_buffers.keys()) | set(added_message_buffers.keys())
+        all_text_keys = set(text_part_buffers.keys()) | set(
+            added_message_buffers.keys()
         )
         if all_text_keys:
             self._last_stream_message_output_index = min(
@@ -2013,7 +1965,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             # prefixes — arbitrary non-prefix replacements would
             # duplicate or contradict already-emitted tokens.
             if final_content.startswith(content):
-                suffix = final_content[len(content):]
+                suffix = final_content[len(content) :]
                 if suffix:
                     self._invoke_token_callback(suffix)
             content = final_content
@@ -2220,9 +2172,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                 for part in cls._get_attr_or_key(item, "content", []) or []:
                     ptype = cls._get_attr_or_key(part, "type", "")
                     if ptype == "output_text":
-                        text_chunks.append(
-                            cls._get_attr_or_key(part, "text", "") or ""
-                        )
+                        text_chunks.append(cls._get_attr_or_key(part, "text", "") or "")
                     elif ptype == "refusal":
                         text_chunks.append(
                             cls._get_attr_or_key(part, "refusal", "") or ""
@@ -2230,18 +2180,12 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             elif itype == "function_call":
                 tool_calls.append(
                     {
-                        "id": str(
-                            cls._get_attr_or_key(item, "call_id", "") or ""
-                        ),
-                        "name": str(
-                            cls._get_attr_or_key(item, "name", "") or ""
-                        ),
+                        "id": str(cls._get_attr_or_key(item, "call_id", "") or ""),
+                        "name": str(cls._get_attr_or_key(item, "name", "") or ""),
                         "arguments": str(
                             cls._get_attr_or_key(item, "arguments", "") or ""
                         ),
-                        "item_id": str(
-                            cls._get_attr_or_key(item, "id", "") or ""
-                        ),
+                        "item_id": str(cls._get_attr_or_key(item, "id", "") or ""),
                         "output_index": str(output_index),
                     }
                 )
@@ -2348,9 +2292,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             # private reasoning into the next request.  Store the
             # cleaned assistant text as a plain string.
             if content.strip():
-                self.conversation.append(
-                    {"role": "assistant", "content": content}
-                )
+                self.conversation.append({"role": "assistant", "content": content})
             return content, response
 
         # Replay raw ``response.output`` items as the next turn's input
@@ -2365,12 +2307,8 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             # ``response.output`` contains only non-message items
             # (e.g. ``reasoning``), append a synthetic assistant
             # message so the text survives into the next request.
-            if content.strip() and not self._raw_items_have_message_text(
-                raw_items
-            ):
-                self.conversation.append(
-                    {"role": "assistant", "content": content}
-                )
+            if content.strip() and not self._raw_items_have_message_text(raw_items):
+                self.conversation.append({"role": "assistant", "content": content})
         else:
             self.conversation.append({"role": "assistant", "content": content})
         return content, response
@@ -2451,9 +2389,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             # Without this patch the conversation would replay invalid
             # ``function_call`` items and break the next request.
             tool_by_item_id = {
-                tc.get("item_id"): tc
-                for tc in raw_tool_calls
-                if tc.get("item_id")
+                tc.get("item_id"): tc for tc in raw_tool_calls if tc.get("item_id")
             }
             tool_by_call_id = {
                 tc.get("id"): tc for tc in raw_tool_calls if tc.get("id")
@@ -2467,10 +2403,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             used_patches: set[int] = set()
             stale_indexes: list[int] = []
             for raw_i, item in enumerate(raw_items):
-                if (
-                    not isinstance(item, dict)
-                    or item.get("type") != "function_call"
-                ):
+                if not isinstance(item, dict) or item.get("type") != "function_call":
                     continue
                 patch: dict[str, str] | None = tool_by_item_id.get(
                     item.get("id")
@@ -2589,17 +2522,14 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             # end).  This preserves the model's original message →
             # function_call ordering for the next request.
             if content.strip() and not any(
-                self._raw_items_have_message_text([entry[2]])
-                for entry in combined
+                self._raw_items_have_message_text([entry[2]]) for entry in combined
             ):
                 msg_order = self._last_stream_message_output_index
                 if msg_order is None:
                     # Place AFTER all known items so trailing-append
                     # semantics still hold for gateways that don't
                     # report any output_index for the text.
-                    msg_order = (
-                        max(used_orders) + 1 if used_orders else len(raw_items)
-                    )
+                    msg_order = max(used_orders) + 1 if used_orders else len(raw_items)
                 used_orders.add(msg_order)
                 combined.append(
                     (
@@ -2664,9 +2594,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             if isinstance(first, dict) and first.get("role") == "user":
                 parts = first.get("content")
                 if isinstance(parts, list):
-                    new_parts = [
-                        dict(p) if isinstance(p, dict) else p for p in parts
-                    ]
+                    new_parts = [dict(p) if isinstance(p, dict) else p for p in parts]
                     # Find the first input_text part and extend it.
                     found = False
                     for p in new_parts:
@@ -2675,9 +2603,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                             found = True
                             break
                     if not found:
-                        new_parts.append(
-                            {"type": "input_text", "text": tools_prompt}
-                        )
+                        new_parts.append({"type": "input_text", "text": tools_prompt})
                     modified[0] = {"role": "user", "content": new_parts}
                 elif isinstance(parts, str):
                     modified[0] = {
@@ -2689,9 +2615,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     0,
                     {
                         "role": "user",
-                        "content": [
-                            {"type": "input_text", "text": tools_prompt}
-                        ],
+                        "content": [{"type": "input_text", "text": tools_prompt}],
                     },
                 )
 
@@ -2717,9 +2641,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         # as plain string content so it is a valid Responses-API input
         # message and the private reasoning is never replayed.
         if content_clean.strip():
-            self.conversation.append(
-                {"role": "assistant", "content": content_clean}
-            )
+            self.conversation.append({"role": "assistant", "content": content_clean})
         # Store each parsed tool call as a Responses-API ``function_call``
         # input item so that ``add_function_results_to_conversation_and_return``
         # can match the ``call_id`` on the follow-up ``function_call_output``.
@@ -2798,9 +2720,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             result_content = _tool_result_to_string(result_dict)
             result_content, attachments = parse_binary_attachments(result_content)
             if self.usage_info_for_messages:
-                result_content = (
-                    f"{result_content}\n\n{self.usage_info_for_messages}"
-                )
+                result_content = f"{result_content}\n\n{self.usage_info_for_messages}"
             call_id = self._consume_pending_call_id(
                 func_name, i, trailing, fallback_unanswered
             )
@@ -2858,9 +2778,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     data=base64.b64decode(
                         str(self.conversation[i].get("data", "") or "")
                     ),
-                    mime_type=str(
-                        self.conversation[i].get("mime_type", "") or ""
-                    ),
+                    mime_type=str(self.conversation[i].get("mime_type", "") or ""),
                 )
                 for i in sentinel_indexes
             ]
@@ -2908,16 +2826,12 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         if usage is None:
             return 0, 0, 0, 0
         input_tokens = int(self._get_attr_or_key(usage, "input_tokens", 0) or 0)
-        output_tokens = int(
-            self._get_attr_or_key(usage, "output_tokens", 0) or 0
-        )
+        output_tokens = int(self._get_attr_or_key(usage, "output_tokens", 0) or 0)
         cached_tokens = 0
         cache_write_tokens = 0
         details = self._get_attr_or_key(usage, "input_tokens_details")
         if details is not None:
-            cached_tokens = int(
-                self._get_attr_or_key(details, "cached_tokens", 0) or 0
-            )
+            cached_tokens = int(self._get_attr_or_key(details, "cached_tokens", 0) or 0)
             cache_write_tokens = int(
                 self._get_attr_or_key(details, "cache_write_tokens", 0) or 0
             )
@@ -2950,9 +2864,7 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
         """
         model_to_use = embedding_model or self.model_name
         try:
-            response = self.client.embeddings.create(
-                model=model_to_use, input=text
-            )
+            response = self.client.embeddings.create(model=model_to_use, input=text)
             return list(response.data[0].embedding)
         except Exception as e:
             logger.debug("Exception caught", exc_info=True)

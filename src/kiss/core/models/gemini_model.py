@@ -80,7 +80,7 @@ def _data_url_to_part(url: str, default_mime: str) -> types.Part | None:
     data = _decode_base64(payload)
     if data is None:
         return None
-    media_type = header[len("data:"):].split(";", 1)[0] or default_mime
+    media_type = header[len("data:") :].split(";", 1)[0] or default_mime
     return types.Part.from_bytes(data=data, mime_type=media_type)
 
 
@@ -184,7 +184,9 @@ class GeminiModel(Model):
         super().reset_conversation()
         self._thought_signatures = {}
 
-    def initialize(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
+    def initialize(
+        self, prompt: str, attachments: list[Attachment] | None = None
+    ) -> None:
         """Initializes the conversation with an initial user prompt.
 
         Args:
@@ -273,7 +275,9 @@ class GeminiModel(Model):
                             mapping[block["id"]] = block.get("name", "unknown")
         return mapping
 
-    def _function_call_part(self, name: str, args: dict[str, Any], call_id: Any) -> types.Part:
+    def _function_call_part(
+        self, name: str, args: dict[str, Any], call_id: Any
+    ) -> types.Part:
         """Build a Gemini ``function_call`` part, re-attaching any thought signature.
 
         Args:
@@ -309,7 +313,9 @@ class GeminiModel(Model):
         thought_sig = self._thought_signatures.get(call_id) if call_id else None
         if thought_sig:
             return types.Part(
-                function_response=types.FunctionResponse(name=name, response=response_dict),
+                function_response=types.FunctionResponse(
+                    name=name, response=response_dict
+                ),
                 thought_signature=thought_sig,
             )
         return types.Part.from_function_response(name=name, response=response_dict)
@@ -398,7 +404,11 @@ class GeminiModel(Model):
                 gemini_role = "user"
                 if isinstance(content, str):
                     for att in msg.get("attachments", []):
-                        parts.append(types.Part.from_bytes(data=att.data, mime_type=att.mime_type))
+                        parts.append(
+                            types.Part.from_bytes(
+                                data=att.data, mime_type=att.mime_type
+                            )
+                        )
                     parts.append(types.Part.from_text(text=content))
                 elif isinstance(content, list):
                     parts.extend(self._block_list_to_parts(content, id_to_name))
@@ -493,11 +503,17 @@ class GeminiModel(Model):
                     for p in content
                     if isinstance(p, dict) and p.get("type") == "text"
                 )
-            if isinstance(content, str) and content.strip() and content not in system_texts:
+            if (
+                isinstance(content, str)
+                and content.strip()
+                and content not in system_texts
+            ):
                 system_texts.append(content)
         return "\n\n".join(system_texts) if system_texts else None
 
-    def _build_config(self, tools: list[types.Tool] | None = None) -> types.GenerateContentConfig:
+    def _build_config(
+        self, tools: list[types.Tool] | None = None
+    ) -> types.GenerateContentConfig:
         thinking_config = self.model_config.get("thinking_config")
         if thinking_config is None:
             thinking_config = types.ThinkingConfig(include_thoughts=True)
@@ -609,7 +625,9 @@ class GeminiModel(Model):
                     parameters=fn.get("parameters"),
                 )
             )
-        gemini_tools = [types.Tool(function_declarations=declarations)] if declarations else None
+        gemini_tools = (
+            [types.Tool(function_declarations=declarations)] if declarations else None
+        )
 
         contents = self._convert_conversation_to_gemini_contents()
         config = self._build_config(tools=gemini_tools)
@@ -673,11 +691,18 @@ class GeminiModel(Model):
             thoughts_tokens = getattr(um, "thoughts_token_count", 0) or 0
             output_tokens += thoughts_tokens
             cached_tokens = getattr(um, "cached_content_token_count", 0) or 0
-            return max(prompt_tokens - cached_tokens, 0), output_tokens, cached_tokens, 0
+            return (
+                max(prompt_tokens - cached_tokens, 0),
+                output_tokens,
+                cached_tokens,
+                0,
+            )
         return 0, 0, 0, 0
 
     def get_embedding(  # pragma: no cover – API call
-        self, text: str, embedding_model: str | None = None,
+        self,
+        text: str,
+        embedding_model: str | None = None,
     ) -> list[float]:
         """Generates an embedding vector for the given text.
 
@@ -693,8 +718,12 @@ class GeminiModel(Model):
         """
         model_to_use = embedding_model or "text-embedding-004"
         try:
-            response = self.client.models.embed_content(model=model_to_use, contents=text)
+            response = self.client.models.embed_content(
+                model=model_to_use, contents=text
+            )
             return list(response.embeddings[0].values)
         except Exception as e:
             logger.debug("Exception caught", exc_info=True)
-            raise KISSError(f"Embedding generation failed for model {model_to_use}: {e}") from e
+            raise KISSError(
+                f"Embedding generation failed for model {model_to_use}: {e}"
+            ) from e

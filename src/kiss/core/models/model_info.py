@@ -98,40 +98,43 @@ USER_MY_MODELS_PATH = Path.home() / ".kiss" / "MY_MODELS.json"
 #: Keeping the seed inert means a fresh install sees exactly the bundled
 #: model table — no spurious "example" model appears in the picker
 #: until the user opts in by renaming ``_example/my-org/my-custom-model``.
-MY_MODELS_DEFAULT_CONTENT = json.dumps(
-    {
-        "_documentation": [
-            "MY_MODELS.json — your personal model registry.",
-            "",
-            "Entries here OVERRIDE matching keys in the bundled MODEL_INFO.json,",
-            "and entries whose key does not appear in the bundled file are ADDED.",
-            "Any top-level key starting with '_' is treated as a comment and is",
-            "skipped by the loader (use it for documentation or to keep an",
-            "example entry inert).",
-            "",
-            "Per-model schema:",
-            "  context_length         (int)   max input+output tokens",
-            "  input_price_per_1M     (float) USD per 1M input tokens",
-            "  output_price_per_1M    (float) USD per 1M output tokens",
-            "  fc       (bool, default true)  function-calling supported",
-            "  emb      (bool, default false) embedding model",
-            "  gen      (bool, default true)  text generation supported",
-            "  thinking (str,  optional)      reasoning_effort cap, e.g. 'xhigh'",
-            "",
-            "To activate the example below, remove the leading '_example/'",
-            "from its key and adjust the values.",
-        ],
-        "_example/my-org/my-custom-model": {
-            "context_length": 128000,
-            "input_price_per_1M": 0.0,
-            "output_price_per_1M": 0.0,
-            "fc": True,
-            "emb": False,
-            "gen": True,
+MY_MODELS_DEFAULT_CONTENT = (
+    json.dumps(
+        {
+            "_documentation": [
+                "MY_MODELS.json — your personal model registry.",
+                "",
+                "Entries here OVERRIDE matching keys in the bundled MODEL_INFO.json,",
+                "and entries whose key does not appear in the bundled file are ADDED.",
+                "Any top-level key starting with '_' is treated as a comment and is",
+                "skipped by the loader (use it for documentation or to keep an",
+                "example entry inert).",
+                "",
+                "Per-model schema:",
+                "  context_length         (int)   max input+output tokens",
+                "  input_price_per_1M     (float) USD per 1M input tokens",
+                "  output_price_per_1M    (float) USD per 1M output tokens",
+                "  fc       (bool, default true)  function-calling supported",
+                "  emb      (bool, default false) embedding model",
+                "  gen      (bool, default true)  text generation supported",
+                "  thinking (str,  optional)      reasoning_effort cap, e.g. 'xhigh'",
+                "",
+                "To activate the example below, remove the leading '_example/'",
+                "from its key and adjust the values.",
+            ],
+            "_example/my-org/my-custom-model": {
+                "context_length": 128000,
+                "input_price_per_1M": 0.0,
+                "output_price_per_1M": 0.0,
+                "fc": True,
+                "emb": False,
+                "gen": True,
+            },
         },
-    },
-    indent=2,
-) + "\n"
+        indent=2,
+    )
+    + "\n"
+)
 
 
 def _seed_my_models_file() -> None:
@@ -685,7 +688,7 @@ def _strip_provider_prefix(model_name: str) -> str:
     strip_prefixes = ("openai/", "anthropic/", "google/")
     for prefix in strip_prefixes:
         if model_name.startswith(prefix):
-            bare = model_name[len(prefix):]
+            bare = model_name[len(prefix) :]
             if bare.startswith(("claude-", "gemini-")) or (
                 bare.startswith(_OPENAI_PREFIXES) and not bare.startswith("gpt-oss")
             ):
@@ -723,7 +726,9 @@ def model(
     if model_config and "base_url" in model_config:
         base_url = model_config["base_url"]
         api_key = model_config.get("api_key", "")
-        filtered = {k: v for k, v in model_config.items() if k not in ("base_url", "api_key")}
+        filtered = {
+            k: v for k, v in model_config.items() if k not in ("base_url", "api_key")
+        }
         return _openai_compatible(
             model_name,
             base_url,
@@ -768,7 +773,9 @@ def model(
             thinking_callback=thinking_callback,
         )
     if model_name.startswith("codex/") or model_name.startswith("cc/"):
-        class_name = "CodexModel" if model_name.startswith("codex/") else "ClaudeCodeModel"
+        class_name = (
+            "CodexModel" if model_name.startswith("codex/") else "ClaudeCodeModel"
+        )
         cls = _load_model_class(class_name, f"{class_name} could not be loaded.")
         return cls(  # type: ignore[no-any-return]
             model_name=model_name,
@@ -819,9 +826,13 @@ def get_available_models() -> list[str]:
                 api_key = key
                 break
         if not api_key:
-            if name == "text-embedding-004":  # pragma: no cover – embedding model filtered above
+            if (
+                name == "text-embedding-004"
+            ):  # pragma: no cover – embedding model filtered above
                 api_key = keys.GEMINI_API_KEY
-            elif name.startswith(_OPENAI_PREFIXES) and not name.startswith("openai/gpt-oss"):
+            elif name.startswith(_OPENAI_PREFIXES) and not name.startswith(
+                "openai/gpt-oss"
+            ):
                 api_key = keys.OPENAI_API_KEY
             elif name.startswith(_TOGETHER_PREFIXES):
                 api_key = keys.TOGETHER_API_KEY
@@ -860,7 +871,9 @@ def get_model_provider(model_name: str) -> str:
         return "Z.AI"
     if model_name.startswith("kimi-") or model_name.startswith("moonshot-"):
         return "Moonshot"
-    if model_name.startswith(_OPENAI_PREFIXES) and not model_name.startswith("openai/gpt-oss"):
+    if model_name.startswith(_OPENAI_PREFIXES) and not model_name.startswith(
+        "openai/gpt-oss"
+    ):
         return "OpenAI"
     if model_name.startswith(_TOGETHER_PREFIXES):
         return "Together"
@@ -1040,7 +1053,9 @@ def get_most_expensive_model(fc_only: bool = True) -> str:
     return best_name
 
 
-def _openai_long_context_prices(model_name: str) -> tuple[int, float, float, float] | None:
+def _openai_long_context_prices(
+    model_name: str,
+) -> tuple[int, float, float, float] | None:
     """Return ``(threshold, input, output, cached)`` long-context prices if known."""
     bare = _strip_provider_prefix(model_name)
     if bare.startswith(_OPENAI_OPENROUTER_PREFIXES):
@@ -1058,7 +1073,9 @@ def _openai_long_context_prices(model_name: str) -> tuple[int, float, float, flo
     return None
 
 
-def _gemini_long_context_prices(model_name: str) -> tuple[int, float, float, float] | None:
+def _gemini_long_context_prices(
+    model_name: str,
+) -> tuple[int, float, float, float] | None:
     """Return ``(threshold, input, output, cached)`` long-context prices if known."""
     bare = _strip_provider_prefix(model_name)
     if bare.startswith(_GOOGLE_OPENROUTER_PREFIXES):
@@ -1093,7 +1110,9 @@ def calculate_cost(
     Raises:
         KISSError: If positive usage is reported for a model without pricing.
     """
-    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(_strip_provider_prefix(model_name))
+    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(
+        _strip_provider_prefix(model_name)
+    )
     total_tokens = (
         num_input_tokens
         + num_output_tokens
@@ -1125,9 +1144,9 @@ def calculate_cost(
     )
     input_price = info.input_price_per_1M
     output_price = info.output_price_per_1M
-    long_prices = _openai_long_context_prices(model_name) or _gemini_long_context_prices(
+    long_prices = _openai_long_context_prices(
         model_name
-    )
+    ) or _gemini_long_context_prices(model_name)
     if long_prices is not None and total_tokens > long_prices[0]:
         _, input_price, output_price, cr_price = long_prices
     input_cost = num_input_tokens * input_price
@@ -1158,7 +1177,9 @@ def get_fallback_model(model_name: str) -> str | None:
         ``MY_MODELS.json``) via the ``"fallback"`` key, or ``None`` when
         no fallback is registered or the model is unknown.
     """
-    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(_strip_provider_prefix(model_name))
+    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(
+        _strip_provider_prefix(model_name)
+    )
     return info.fallback if info is not None else None
 
 
@@ -1170,7 +1191,9 @@ def get_max_context_length(model_name: str) -> int:
     Returns:
         int: Maximum context length in tokens.
     """
-    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(_strip_provider_prefix(model_name))
+    info = MODEL_INFO.get(model_name) or MODEL_INFO.get(
+        _strip_provider_prefix(model_name)
+    )
     if info is None:
         raise KISSError(f"Model '{model_name}' not found in MODEL_INFO")
     return info.context_length

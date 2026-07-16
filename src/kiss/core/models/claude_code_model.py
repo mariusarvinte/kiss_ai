@@ -223,18 +223,23 @@ class ClaudeCodeModel(CLITextModel):
             cli,
             "--print",
             "--disable-slash-commands",
-            "--tools", "",
+            "--tools",
+            "",
             "--no-session-persistence",
-            "--model", self._cli_model,
+            "--model",
+            self._cli_model,
         ]
         system_instruction = self.model_config.get("system_instruction")
         if system_instruction:
             args.extend(["--system-prompt", system_instruction])
-        args.extend([
-            "--output-format", "stream-json",
-            "--verbose",
-            "--include-partial-messages",
-        ])
+        args.extend(
+            [
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ]
+        )
         return args
 
     def generate(self, stop_on_tool_calls: bool = False) -> tuple[str, Any]:
@@ -299,8 +304,7 @@ class ClaudeCodeModel(CLITextModel):
             ):  # pragma: no cover – requires CLI failure
                 stderr = proc.stderr.read() if proc.stderr else ""
                 raise KISSError(
-                    f"Claude Code CLI failed (exit {proc.returncode}): "
-                    f"{stderr.strip()}"
+                    f"Claude Code CLI failed (exit {proc.returncode}): {stderr.strip()}"
                 )
 
         self.conversation.append({"role": "assistant", "content": content})

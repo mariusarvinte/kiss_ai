@@ -67,7 +67,7 @@ def _uses_adaptive_thinking(model_name: str) -> bool:
     prefix = "claude-opus-4-"
     if not model_name.startswith(prefix):
         return False
-    suffix = model_name[len(prefix):]
+    suffix = model_name[len(prefix) :]
     minor_str = suffix.split("-", 1)[0]
     if len(minor_str) == 8 and minor_str.isdigit():
         # Date-stamped official id (e.g. ``claude-opus-4-20250514``): the
@@ -106,9 +106,7 @@ def _supports_extended_thinking(model_name: str) -> bool:
     info = MODEL_INFO.get(model_name)
     if info is not None and info.extended_thinking is not None:
         return info.extended_thinking
-    return model_name.startswith(
-        ("claude-opus-4", "claude-sonnet-4", "claude-haiku-4")
-    )
+    return model_name.startswith(("claude-opus-4", "claude-sonnet-4", "claude-haiku-4"))
 
 
 _AUDIO_FORMAT_TO_MIME: dict[str, str] = {
@@ -137,7 +135,7 @@ def _parse_data_url(url: str) -> tuple[str, str] | None:
     header, _, data = url.partition(",")
     if ";base64" not in header or not data:
         return None
-    media_type = header[len("data:"):].split(";", 1)[0]
+    media_type = header[len("data:") :].split(";", 1)[0]
     return media_type or "application/octet-stream", data
 
 
@@ -186,7 +184,9 @@ def _openai_part_to_anthropic_block(part: dict[str, Any]) -> dict[str, Any] | No
     if part_type == "input_audio":
         audio = part.get("input_audio") or {}
         fmt = audio.get("format", "")
-        mime_type = _AUDIO_FORMAT_TO_MIME.get(fmt, f"audio/{fmt}" if fmt else "audio/mpeg")
+        mime_type = _AUDIO_FORMAT_TO_MIME.get(
+            fmt, f"audio/{fmt}" if fmt else "audio/mpeg"
+        )
         try:
             text = transcribe_audio(base64.b64decode(audio.get("data", "")), mime_type)
             return {"type": "text", "text": f"[Audio transcription]\n{text}"}
@@ -325,7 +325,9 @@ class AnthropicModel(Model):
         )
         self.api_key = api_key
 
-    def initialize(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
+    def initialize(
+        self, prompt: str, attachments: list[Attachment] | None = None
+    ) -> None:
         """Initializes the conversation with an initial user prompt.
 
         Args:
@@ -439,7 +441,9 @@ class AnthropicModel(Model):
                 {
                     "name": fn.get("name", ""),
                     "description": fn.get("description", ""),
-                    "input_schema": fn.get("parameters", {"type": "object", "properties": {}}),
+                    "input_schema": fn.get(
+                        "parameters", {"type": "object", "properties": {}}
+                    ),
                 }
             )
         return tools
@@ -567,7 +571,9 @@ class AnthropicModel(Model):
             return []
         return []
 
-    def _build_create_kwargs(self, tools: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def _build_create_kwargs(
+        self, tools: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         """Build keyword arguments for the Anthropic API create call.
 
         Args:
@@ -605,7 +611,11 @@ class AnthropicModel(Model):
                     for p in content
                     if isinstance(p, dict) and p.get("type") == "text"
                 )
-            if isinstance(content, str) and content.strip() and content not in system_texts:
+            if (
+                isinstance(content, str)
+                and content.strip()
+                and content not in system_texts
+            ):
                 system_texts.append(content)
         if system_texts:
             system_instruction = "\n\n".join(system_texts)
@@ -626,7 +636,9 @@ class AnthropicModel(Model):
 
         if "thinking" not in kwargs and _supports_extended_thinking(self.model_name):
             if not user_set_max_tokens:
-                max_tokens = 65536 if self.model_name.startswith("claude-opus-4") else 64000
+                max_tokens = (
+                    65536 if self.model_name.startswith("claude-opus-4") else 64000
+                )
             if _uses_adaptive_thinking(self.model_name):
                 # ``display`` defaults to "omitted" on adaptive-thinking
                 # models (fable-5, mythos-5, sonnet-5, opus-4-7/4-8): the
@@ -701,7 +713,9 @@ class AnthropicModel(Model):
 
         return kwargs
 
-    def _append_assistant_message(self, blocks: list[dict[str, Any]], content: str) -> None:
+    def _append_assistant_message(
+        self, blocks: list[dict[str, Any]], content: str
+    ) -> None:
         """Append the assistant response to the conversation when non-empty.
 
         Prefers the normalized *blocks* over the plain *content* string and
@@ -715,7 +729,9 @@ class AnthropicModel(Model):
         if msg_content:
             self.conversation.append({"role": "assistant", "content": msg_content})
 
-    def _create_message(self, kwargs: dict[str, Any]) -> Any:  # pragma: no cover – API call
+    def _create_message(
+        self, kwargs: dict[str, Any]
+    ) -> Any:  # pragma: no cover – API call
         """Create a message, streaming tokens to the callback when set.
 
         Args:
@@ -903,7 +919,9 @@ class AnthropicModel(Model):
             cache_write_5m_tokens, cache_write_1h_tokens).
         """
         if hasattr(response, "usage") and response.usage:
-            cache_write_5m, cache_write_1h = _anthropic_cache_creation_tokens(response.usage)
+            cache_write_5m, cache_write_1h = _anthropic_cache_creation_tokens(
+                response.usage
+            )
             return (
                 getattr(response.usage, "input_tokens", 0) or 0,
                 getattr(response.usage, "output_tokens", 0) or 0,
@@ -913,7 +931,9 @@ class AnthropicModel(Model):
             )
         return 0, 0, 0, 0, 0
 
-    def get_embedding(self, text: str, embedding_model: str | None = None) -> list[float]:
+    def get_embedding(
+        self, text: str, embedding_model: str | None = None
+    ) -> list[float]:
         """Generates an embedding vector for the given text.
 
         Args:

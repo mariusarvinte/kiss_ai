@@ -15,7 +15,9 @@ from kiss.core import config as config_module
 from kiss.core.config import Config
 
 
-def _add_model_arguments(parser: ArgumentParser, model: type[BaseModel], prefix: str = "") -> None:
+def _add_model_arguments(
+    parser: ArgumentParser, model: type[BaseModel], prefix: str = ""
+) -> None:
     """Recursively add arguments for all fields in a Pydantic model."""
     for field_name, field_info in model.model_fields.items():
         arg_name = f"{prefix}.{field_name}" if prefix else field_name
@@ -37,18 +39,27 @@ def _add_model_arguments(parser: ArgumentParser, model: type[BaseModel], prefix:
             names = [f"--{arg_name_dashes}", f"--{arg_name}"]
         else:
             names = [f"--{arg_name}"]
-        help_text = f"{field_info.description or field_name} (default: {field_info.default})"
+        help_text = (
+            f"{field_info.description or field_name} (default: {field_info.default})"
+        )
 
         if field_type is bool:
             parser.add_argument(
-                *names, action="store_true", dest=dest_name, default=None, help=help_text
+                *names,
+                action="store_true",
+                dest=dest_name,
+                default=None,
+                help=help_text,
             )
             if arg_name_dashes != arg_name:
                 no_names = [f"--no-{arg_name_dashes}", f"--no-{arg_name}"]
             else:
                 no_names = [f"--no-{arg_name}"]
             parser.add_argument(
-                *no_names, action="store_false", dest=dest_name, help=f"Disable {field_name}"
+                *no_names,
+                action="store_false",
+                dest=dest_name,
+                help=f"Disable {field_name}",
             )
         else:
             if field_type is int:
@@ -57,7 +68,9 @@ def _add_model_arguments(parser: ArgumentParser, model: type[BaseModel], prefix:
                 arg_type = float
             else:
                 arg_type = str
-            parser.add_argument(*names, type=arg_type, dest=dest_name, default=None, help=help_text)
+            parser.add_argument(
+                *names, type=arg_type, dest=dest_name, default=None, help=help_text
+            )
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -65,7 +78,9 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
     result = base.copy()
     for k, v in override.items():
         if k in result and isinstance(result[k], dict) and isinstance(v, dict):
-            result[k] = _deep_merge(cast(dict[str, Any], result[k]), cast(dict[str, Any], v))
+            result[k] = _deep_merge(
+                cast(dict[str, Any], result[k]), cast(dict[str, Any], v)
+            )
         else:
             result[k] = v
     return result
@@ -144,7 +159,9 @@ def add_config(name: str, config_class: type[BaseModel]) -> None:
     """
     existing_fields: dict[str, Any] = {}
     current_config = config_module.DEFAULT_CONFIG
-    if current_config is not None:  # pragma: no branch – DEFAULT_CONFIG always set at import
+    if (
+        current_config is not None
+    ):  # pragma: no branch – DEFAULT_CONFIG always set at import
         base_fields = set(Config.model_fields.keys())
         for field_name in type(current_config).model_fields.keys():
             if field_name not in base_fields:
@@ -186,7 +203,9 @@ def add_config(name: str, config_class: type[BaseModel]) -> None:
     overrides = _parse_cli_overrides(dynamic_config)
     if overrides:
         defaults = dynamic_config().model_dump()
-        config_instance = dynamic_config.model_validate(_deep_merge(defaults, overrides))  # type: ignore[attr-defined]
+        config_instance = dynamic_config.model_validate(
+            _deep_merge(defaults, overrides)
+        )  # type: ignore[attr-defined]
     else:
         config_instance = dynamic_config()
 

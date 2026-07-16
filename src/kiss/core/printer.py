@@ -63,7 +63,15 @@ LANG_MAP = {
 
 MAX_RESULT_LEN = 3000
 
-KNOWN_KEYS = {"file_path", "path", "content", "command", "old_string", "new_string", "description"}
+KNOWN_KEYS = {
+    "file_path",
+    "path",
+    "content",
+    "command",
+    "old_string",
+    "new_string",
+    "description",
+}
 
 
 def lang_for_path(path: str) -> str:

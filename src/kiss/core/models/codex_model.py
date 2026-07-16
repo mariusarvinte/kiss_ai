@@ -155,7 +155,9 @@ class CodexModel(CLITextModel):
             thinking_callback=thinking_callback,
         )
         self._cli_model = (
-            model_name[len("codex/"):] if model_name.startswith("codex/") else model_name
+            model_name[len("codex/") :]
+            if model_name.startswith("codex/")
+            else model_name
         )
 
     def _build_prompt(self) -> str:
@@ -416,6 +418,7 @@ class CodexModel(CLITextModel):
         in_thinking = False
 
         if original_token_cb is not None:
+
             def _thinking_wrapper(is_start: bool) -> None:
                 nonlocal in_thinking
                 in_thinking = is_start
@@ -441,7 +444,9 @@ class CodexModel(CLITextModel):
         function_calls = _parse_text_based_tool_calls(content)
 
         if original_token_cb is not None:
-            cleaned = _strip_text_based_tool_calls(content) if function_calls else content
+            cleaned = (
+                _strip_text_based_tool_calls(content) if function_calls else content
+            )
             if cleaned:
                 original_token_cb(cleaned)
 

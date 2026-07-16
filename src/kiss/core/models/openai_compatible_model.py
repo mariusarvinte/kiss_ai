@@ -31,6 +31,7 @@ from kiss.core.models.model import (
 
 logger = logging.getLogger(__name__)
 
+
 def _provider_model_name(model_name: str) -> str:
     """Return the upstream provider id for a KISS catalog ``model_name``.
 
@@ -88,6 +89,7 @@ def _model_thinking_level(model_name: str) -> str | None:
     # ``model_info`` (which imports ``OpenAICompatibleModel`` from this
     # package via ``_openai_compatible``).
     from kiss.core.models.model_info import MODEL_INFO
+
     info = MODEL_INFO.get(model_name)
     return info.thinking if info is not None else None
 
@@ -219,7 +221,9 @@ def _delta_reasoning_text(delta: Any) -> str | None:
     return "".join(texts) or None
 
 
-def _anthropic_media_block_to_openai_part(block: dict[str, Any]) -> dict[str, Any] | None:
+def _anthropic_media_block_to_openai_part(
+    block: dict[str, Any],
+) -> dict[str, Any] | None:
     """Convert an Anthropic ``image``/``document`` block to an OpenAI content part.
 
     Anthropic media blocks carry a ``source`` dict (``{"type": "base64",
@@ -347,7 +351,9 @@ class OpenAICompatibleBase(Model):
         """Check if this is an OpenRouter Anthropic model (Claude via OpenRouter)."""
         return self.model_name.startswith("openrouter/anthropic/")
 
-    def _apply_cache_control_for_openrouter_anthropic(self, kwargs: dict[str, Any]) -> None:
+    def _apply_cache_control_for_openrouter_anthropic(
+        self, kwargs: dict[str, Any]
+    ) -> None:
         """Add top-level cache_control for OpenRouter Anthropic prompt caching.
 
         Uses the same approach as AnthropicModel: a single top-level cache_control
@@ -454,7 +460,9 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
 
     __repr__ = __str__
 
-    def initialize(self, prompt: str, attachments: list[Attachment] | None = None) -> None:
+    def initialize(
+        self, prompt: str, attachments: list[Attachment] | None = None
+    ) -> None:
         """Initialize the conversation with an initial user prompt.
 
         Args:
@@ -697,7 +705,9 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
         msg_copy = msg.copy()
         if msg_copy.get("tool_calls"):
             # Gemini hand-off: arguments may be dicts; OpenAI wants JSON strings.
-            msg_copy["tool_calls"] = _stringify_tool_call_arguments(msg_copy["tool_calls"])
+            msg_copy["tool_calls"] = _stringify_tool_call_arguments(
+                msg_copy["tool_calls"]
+            )
         attachments = msg_copy.pop("attachments", None)
         if attachments:
             # Gemini hand-off: lift the Attachment objects into OpenAI
@@ -874,7 +884,8 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
         return getattr(message, "audio", None)
 
     def _stream_text(  # pragma: no cover – API streaming
-        self, kwargs: dict[str, Any],
+        self,
+        kwargs: dict[str, Any],
     ) -> tuple[str, Any]:
         """Stream a chat completion, invoking the token callback for each text delta.
 
@@ -1089,7 +1100,9 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
                                     tool_calls_accum[idx]["id"] = tc_delta.id
                                 if tc_delta.function:
                                     if tc_delta.function.name:
-                                        tool_calls_accum[idx]["name"] = tc_delta.function.name
+                                        tool_calls_accum[idx]["name"] = (
+                                            tc_delta.function.name
+                                        )
                                     if tc_delta.function.arguments:
                                         tool_calls_accum[idx]["arguments"] += (
                                             tc_delta.function.arguments
@@ -1099,12 +1112,16 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
             if in_reasoning:
                 self._invoke_thinking_callback(False)
             response = self._finalize_stream_response(response, last_chunk)
-            function_calls, raw_tool_calls = self._parse_tool_call_accum(tool_calls_accum)
+            function_calls, raw_tool_calls = self._parse_tool_call_accum(
+                tool_calls_accum
+            )
         else:
             response = self._create_chat_completion_adaptive(kwargs)
             message = response.choices[0].message
             content = message.content or ""
-            function_calls, raw_tool_calls = self._parse_tool_calls_from_message(message)
+            function_calls, raw_tool_calls = self._parse_tool_calls_from_message(
+                message
+            )
 
         self._append_assistant_turn(content, function_calls, raw_tool_calls)
         return function_calls, content, response
@@ -1260,8 +1277,7 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
                 converted.append(part)
             else:
                 logger.warning(
-                    "Dropping unconvertible content part %r for the "
-                    "Responses API.",
+                    "Dropping unconvertible content part %r for the Responses API.",
                     ptype,
                 )
         return converted
@@ -1514,13 +1530,13 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
                 else getattr(response_alias, "usage", None)
             )
             has_responses_usage = (
-                usage_obj.get("input_tokens") if isinstance(usage_obj, dict)
+                usage_obj.get("input_tokens")
+                if isinstance(usage_obj, dict)
                 else getattr(usage_obj, "input_tokens", None)
             ) is not None
             if has_responses_usage:
-                return (
-                    self._responses_delegate
-                    .extract_input_output_token_counts_from_response(response)
+                return self._responses_delegate.extract_input_output_token_counts_from_response(
+                    response
                 )
         if hasattr(response, "usage") and response.usage:
             usage = response.usage
@@ -1540,7 +1556,9 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
             )
         return 0, 0, 0, 0
 
-    def get_embedding(self, text: str, embedding_model: str | None = None) -> list[float]:
+    def get_embedding(
+        self, text: str, embedding_model: str | None = None
+    ) -> list[float]:
         """Generate an embedding vector for the given text.
 
         Args:
@@ -1560,4 +1578,6 @@ class OpenAICompatibleModel(OpenAICompatibleBase):
             return list(response.data[0].embedding)
         except Exception as e:
             logger.debug("Exception caught", exc_info=True)
-            raise KISSError(f"Embedding generation failed for model {model_to_use}: {e}") from e
+            raise KISSError(
+                f"Embedding generation failed for model {model_to_use}: {e}"
+            ) from e
