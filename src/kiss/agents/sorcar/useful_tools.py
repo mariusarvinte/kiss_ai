@@ -175,6 +175,112 @@ def _absolutize(file_path: str, work_dir: str | None) -> str:
     return str(Path(work_dir) / p)
 
 
+def _bash_parent_repo_guard(command: str, work_dir: str | None) -> str | None:
+    """Refuse a Bash command that targets the parent repo's working tree.
+
+    When the agent is running inside a ``.kiss-worktrees/kiss_wt-*``
+    worktree, shell commands that hard-code an absolute path under
+    the *parent* repo's working tree (e.g.
+    ``echo X > /abs/repo/README.md``, ``sed -i ... /abs/repo/X``,
+    ``rm /abs/repo/X``) silently mutate the user's main checkout,
+    leave the worktree clean, and skip the framework's auto-commit
+    — exactly the bug that prompted the worktree-path remap for
+    Read/Write/Edit.  The Bash tool can't do a clean rewrite (shell
+    strings are unstructured), so we refuse the command with an
+    actionable error pointing the model at the worktree path.
+
+    The guard only kicks in when:
+
+    * ``work_dir`` is inside a live ``.kiss-worktrees/kiss_wt-*``
+      worktree, and
+    * the command literally contains the *parent-repo* absolute path
+      prefix (not the worktree's prefix — that's a legitimate write
+      inside the worktree).
+
+    Args:
+        command: The Bash command line the model wants to run.
+        work_dir: The agent's working directory.
+
+    Returns:
+        An actionable error string to return to the model in place
+        of running the command, or ``None`` when the command is
+        allowed to proceed.
+    """
+    if not work_dir:
+        return None
+    # Check BOTH the given and the resolved spelling of work_dir: when
+    # work_dir contains a symlinked component (e.g. /tmp → /private/tmp
+    # on macOS — the spelling the model sees in its "Work dir:" hint),
+    # a command using the unresolved spelling would never match the
+    # resolved prefix and bypass the guard entirely.  Read/Write/Edit
+    # resolve both sides and are immune; the guard must be too.
+    checked: set[tuple[str, ...]] = set()
+    for wd_parts in (Path(work_dir).parts, Path(work_dir).resolve().parts):
+        if wd_parts in checked:
+            continue
+        checked.add(wd_parts)
+        err = _parent_repo_guard_for_parts(command, wd_parts)
+        if err is not None:
+            return err
+    return None
+
+
+def _parent_repo_guard_for_parts(
+    command: str, wd_parts: tuple[str, ...]
+) -> str | None:
+    """Apply the parent-repo guard for one spelling of the work_dir parts.
+
+    Args:
+        command: The Bash command line the model wants to run.
+        wd_parts: ``Path.parts`` of one spelling (given or resolved) of
+            the agent's working directory.
+
+    Returns:
+        The refusal message, or ``None`` when the command is allowed.
+    """
+    for i in range(len(wd_parts) - 1):
+        if (
+            wd_parts[i] == ".kiss-worktrees"
+            and wd_parts[i + 1].startswith("kiss_wt-")
+        ):
+            main_repo = str(Path(*wd_parts[:i]))
+            wt_root = str(Path(*wd_parts[: i + 2]))
+            # Vanished worktree: ``_spawn`` falls back to running the
+            # command with cwd = parent repo root, so refusing a
+            # parent-repo path here (and pointing the model at a
+            # worktree path that no longer exists) would be a dead
+            # end.  Let the command through.
+            if not os.path.isdir(wt_root):
+                return None
+            # Match the parent-repo prefix followed by either end-of-
+            # token or a path separator.  This avoids false positives
+            # on unrelated paths that merely share a prefix substring
+            # (e.g. ``/repo`` vs ``/repository``).
+            pattern = re.escape(main_repo) + r"(?=/|[\s'\";|&<>()`]|$)"
+            for m in re.finditer(pattern, command):
+                # Pull the rest of the path token after the match start.
+                tail_start = m.start()
+                # Scan forward over path characters to find the full
+                # path token the prefix is part of.
+                end = tail_start + len(main_repo)
+                while end < len(command) and command[end] not in " \t\n'\";|&<>()`":
+                    end += 1
+                hit = command[tail_start:end]
+                if hit == wt_root or hit.startswith(wt_root + os.sep):
+                    continue
+                # Otherwise it's a parent-repo path outside the worktree.
+                return (
+                    f"Error: command references the parent-repo path "
+                    f"{hit!r}, which is outside the active worktree "
+                    f"{wt_root!r}.  Rewrite the command to use the "
+                    f"worktree path (or a path relative to it) so the "
+                    f"change is captured by the framework's auto-commit "
+                    f"and does not mutate the user's main checkout."
+                )
+            return None
+    return None
+
+
 def _suggest_close_path(resolved: Path) -> str:
     """Return a ``Did you mean: …`` suffix for a missing file, or ``""``.
 
@@ -309,6 +415,45 @@ def _format_bash_result(returncode: int, output: str, max_output_chars: int) -> 
     return _truncate_output(output, max_output_chars)
 
 
+def intercept_grep_hint(
+    command: str, work_dir: str | None, seen: set[str],
+) -> str | None:
+    """Return a code-graph answer for a grep-like *command*, at most once.
+
+    Query-before-grep interception (code_graph feature): when a built
+    graph already knows the identifier a grep/rg command searches for,
+    the expensive grep is denied and the graph answer is returned
+    directly ("the deny message IS the answer").  A missing/broken
+    code_graph module can never affect Bash (lazy try/except import).
+    Each distinct hint is returned at most once per *seen* set, so a
+    repeated identical grep falls through to the real command.
+
+    Shared by :meth:`UsefulTools.Bash` and the Docker ``Bash`` wrapper
+    in ``SorcarAgent._get_tools`` so the interception logic cannot
+    drift between the two.
+
+    Args:
+        command: The bash command about to be executed.
+        work_dir: Working directory used to locate the built graph.
+        seen: Mutable per-session dedupe set of already-returned hints.
+
+    Returns:
+        The hint string to return INSTEAD of running the command, or
+        ``None`` when the command should run normally.
+    """
+    hint = ""
+    try:
+        from kiss.agents.sorcar.code_graph import grep_hint
+
+        hint = grep_hint(command, work_dir) or ""
+    except Exception:
+        logger.debug("code_graph grep hint failed", exc_info=True)
+    if hint and hint not in seen:
+        seen.add(hint)
+        return hint
+    return None
+
+
 def _kill_process_group(process: subprocess.Popen) -> None:
     """Kill a subprocess and all its children.
 
@@ -380,6 +525,11 @@ class UsefulTools:
         self.stream_callback = stream_callback
         self.stop_event = stop_event
         self.work_dir = work_dir
+        # A graph answer replaces the first grep for an identifier.  If the
+        # agent asks again, it is explicitly seeking verification or context
+        # the graph did not provide, so let the real command run rather than
+        # trapping it in a repeated deny-message loop.
+        self._code_graph_hints_seen: set[str] = set()
 
     def _spawn(self, command: str) -> subprocess.Popen:
         """Launch *command* with the shared Popen configuration.
@@ -766,6 +916,16 @@ class UsefulTools:
             The output of the command.
         """
         del description
+
+        guard = _bash_parent_repo_guard(command, self.work_dir)
+        if guard is not None:
+            return guard
+
+        hint = intercept_grep_hint(
+            command, self.work_dir, self._code_graph_hints_seen,
+        )
+        if hint is not None:
+            return hint
 
         if self.stream_callback:
             return self._bash_streaming(command, timeout_seconds, max_output_chars)
