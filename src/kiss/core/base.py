@@ -32,26 +32,6 @@ def _str_presenter(dumper: yaml.Dumper, data: str) -> ScalarNode:
 
 yaml.add_representer(str, _str_presenter)
 
-_kiss_pkg_dir = Path(__file__).parent.parent
-SYSTEM_PROMPT = (_kiss_pkg_dir / "SYSTEM.md").read_text(encoding="utf-8")
-
-if sys.platform == "win32":  # pragma: no branch
-    if shutil.which("bash"):  # pragma: no branch
-        SYSTEM_PROMPT += (
-            "\n\n## Windows Environment\n"
-            "- This machine runs Windows with Git Bash available. "
-            "Use bash commands as normal.\n"
-        )
-    else:
-        SYSTEM_PROMPT += (
-            "\n\n## Windows Environment\n"
-            "- This machine runs Windows without bash. "
-            "Use PowerShell syntax for the Bash tool. "
-            "Examples: `Get-ChildItem` instead of `ls`, "
-            "`Select-String` instead of `grep`, "
-            "`Get-Content` instead of `cat`.\n"
-        )
-
 
 class Base:
     """Base class for all KISS agents with common state management and persistence."""
