@@ -111,9 +111,8 @@ def _active_worktree_remap(resolved: Path, work_dir: str | None) -> Path | None:
         return None
     work_parts = Path(work_dir).resolve().parts
     for i in range(len(work_parts) - 1):
-        if (
-            work_parts[i] == ".kiss-worktrees"
-            and work_parts[i + 1].startswith("kiss_wt-")
+        if work_parts[i] == ".kiss-worktrees" and work_parts[i + 1].startswith(
+            "kiss_wt-"
         ):
             main_repo_parts = work_parts[:i]
             wt_root_parts = work_parts[: i + 2]
@@ -131,7 +130,7 @@ def _active_worktree_remap(resolved: Path, work_dir: str | None) -> Path | None:
                 or res_parts[: len(main_repo_parts)] != main_repo_parts
             ):
                 return None
-            tail = res_parts[len(main_repo_parts):]
+            tail = res_parts[len(main_repo_parts) :]
             # Leave any path that is already inside ANY worktree
             # untouched: don't redirect a sibling-worktree path
             # (a different concurrent tab's working tree) into the
@@ -225,9 +224,7 @@ def _bash_parent_repo_guard(command: str, work_dir: str | None) -> str | None:
     return None
 
 
-def _parent_repo_guard_for_parts(
-    command: str, wd_parts: tuple[str, ...]
-) -> str | None:
+def _parent_repo_guard_for_parts(command: str, wd_parts: tuple[str, ...]) -> str | None:
     """Apply the parent-repo guard for one spelling of the work_dir parts.
 
     Args:
@@ -239,10 +236,7 @@ def _parent_repo_guard_for_parts(
         The refusal message, or ``None`` when the command is allowed.
     """
     for i in range(len(wd_parts) - 1):
-        if (
-            wd_parts[i] == ".kiss-worktrees"
-            and wd_parts[i + 1].startswith("kiss_wt-")
-        ):
+        if wd_parts[i] == ".kiss-worktrees" and wd_parts[i + 1].startswith("kiss_wt-"):
             main_repo = str(Path(*wd_parts[:i]))
             wt_root = str(Path(*wd_parts[: i + 2]))
             # Vanished worktree: ``_spawn`` falls back to running the
@@ -416,7 +410,9 @@ def _format_bash_result(returncode: int, output: str, max_output_chars: int) -> 
 
 
 def intercept_grep_hint(
-    command: str, work_dir: str | None, seen: set[str],
+    command: str,
+    work_dir: str | None,
+    seen: set[str],
 ) -> str | None:
     """Return a code-graph answer for a grep-like *command*, at most once.
 
@@ -475,7 +471,9 @@ def _kill_process_group(process: subprocess.Popen) -> None:
         except OSError:
             try:
                 process.kill()
-            except OSError:  # pragma: no cover — Popen.send_signal polls first in Python 3.13+
+            except (
+                OSError
+            ):  # pragma: no cover — Popen.send_signal polls first in Python 3.13+
                 pass
     try:
         process.wait(timeout=5)
@@ -596,7 +594,9 @@ class UsefulTools:
         )
 
     def _start_stop_monitor(
-        self, process: subprocess.Popen, done: threading.Event,
+        self,
+        process: subprocess.Popen,
+        done: threading.Event,
     ) -> None:
         """Start a daemon thread that kills *process* if ``stop_event`` fires.
 
@@ -922,7 +922,9 @@ class UsefulTools:
             return guard
 
         hint = intercept_grep_hint(
-            command, self.work_dir, self._code_graph_hints_seen,
+            command,
+            self.work_dir,
+            self._code_graph_hints_seen,
         )
         if hint is not None:
             return hint
@@ -961,9 +963,13 @@ class UsefulTools:
                 if shell_running:
                     return "Error: Command execution timeout"
                 return _format_bash_result(
-                    process.returncode, stdout, max_output_chars,
+                    process.returncode,
+                    stdout,
+                    max_output_chars,
                 )
-            except BaseException:  # pragma: no cover — KeyboardInterrupt timing-dependent
+            except (
+                BaseException
+            ):  # pragma: no cover — KeyboardInterrupt timing-dependent
                 _kill_process_group(process)
                 try:
                     process.communicate(timeout=5)
@@ -1016,7 +1022,9 @@ class UsefulTools:
             chunks.append(line)
             self.stream_callback(line)
 
-    def _bash_streaming(self, command: str, timeout_seconds: float, max_output_chars: int) -> str:
+    def _bash_streaming(
+        self, command: str, timeout_seconds: float, max_output_chars: int
+    ) -> str:
         # Output is drained by a daemon reader thread that feeds a
         # queue, while THIS thread consumes the queue with a deadline
         # and invokes ``stream_callback`` itself.  Two constraints meet
@@ -1058,7 +1066,9 @@ class UsefulTools:
         chunks: list[str] = []
         try:
             eof = self._consume_stream(
-                out_queue, chunks, time.monotonic() + timeout_seconds,
+                out_queue,
+                chunks,
+                time.monotonic() + timeout_seconds,
             )
             if not eof:
                 # Deadline hit.  Either the command is still running
@@ -1072,7 +1082,9 @@ class UsefulTools:
                 timed_out = process.poll() is None
                 _kill_process_group(process)
                 eof = self._consume_stream(
-                    out_queue, chunks, time.monotonic() + 5,
+                    out_queue,
+                    chunks,
+                    time.monotonic() + 5,
                 )
                 if not eof:
                     # Descendants outside the process group (e.g.

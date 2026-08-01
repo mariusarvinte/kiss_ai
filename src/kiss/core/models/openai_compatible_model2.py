@@ -27,7 +27,7 @@ from typing import Any
 
 from openai import OpenAI
 
-from kiss.core.kiss_error import KISSError
+from kiss.core.kiss_error import KISSError, ModelOutputTruncatedError
 from kiss.core.models.model import (
     Attachment,
     ThinkingCallback,
@@ -1899,7 +1899,12 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
                     reason = str(getattr(details, "reason", "") or "")
                     if not reason and isinstance(details, dict):
                         reason = str(details.get("reason", "") or "")
-                raise KISSError(
+                error_cls = (
+                    ModelOutputTruncatedError
+                    if reason == "max_output_tokens"
+                    else KISSError
+                )
+                raise error_cls(
                     "Responses API stream ended incomplete"
                     + (f": {reason}" if reason else "")
                 )
@@ -2113,7 +2118,12 @@ class OpenAICompatibleModel2(OpenAICompatibleBase):
             reason = ""
             if details is not None:
                 reason = str(cls._get_attr_or_key(details, "reason", "") or "")
-            raise KISSError(
+            error_cls = (
+                ModelOutputTruncatedError
+                if reason == "max_output_tokens"
+                else KISSError
+            )
+            raise error_cls(
                 "Responses API returned incomplete response"
                 + (f": {reason}" if reason else "")
             )
