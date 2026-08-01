@@ -21,7 +21,13 @@ from kiss.core.kiss_error import (
     ModelRefusalError,
 )
 from kiss.core.models.model import Attachment
-from kiss.core.models.model_info import calculate_cost, get_max_context_length, model
+from kiss.core.models.model_info import (
+    calculate_cost,
+    get_long_context_pricing,
+    get_max_context_length,
+    get_model_pricing,
+    model,
+)
 from kiss.core.utils import substitute_prompt_args
 
 logger = logging.getLogger(__name__)
@@ -117,6 +123,14 @@ if TYPE_CHECKING:  # pragma: no cover
     from kiss.core.printer import Printer
 
 
+def _format_price(price: float) -> str:
+    """Format a price without rounding a real digit away."""
+    text = f"{price:.2f}"
+    if float(text) != price:
+        text = f"{price:.10g}"
+    return f"${text}"
+
+
 class KISSAgent(Base):
     """A KISS agent using native function calling."""
 
@@ -208,6 +222,7 @@ class KISSAgent(Base):
         # a misconfigured ``fallback: A`` chain (A→B→A, or A→A) cannot
         # spin infinitely.
         self._fallback_used = False
+        self._report_model_pricing()
 
     def _set_prompt(
         self,
@@ -434,6 +449,9 @@ class KISSAgent(Base):
                 f"switching to fallback model: {new_name}",
                 type="system_prompt",
             )
+        # The fallback bills differently, and the run keeps spending
+        # against the same budget.
+        self._report_model_pricing()
         return new_name
 
     def _run_agentic_loop(self) -> str:
@@ -798,6 +816,79 @@ class KISSAgent(Base):
         except Exception:  # pragma: no cover
             logger.debug("Exception caught", exc_info=True)
             return f"Steps: {self.step_count}/{self.max_steps}"
+
+    def _report_model_pricing(self) -> None:
+        """Print the exact prices this run will be billed at.
+
+        The figures come from the same table :func:`calculate_cost`
+        consults, so what is shown here is what ``budget_used`` is
+        computed from — including a cache tier that was derived rather
+        than quoted by the provider, which is worth seeing before
+        trusting a reported cost.
+        """
+        name = self.model.model_name
+        info = get_model_pricing(name)
+        if info is None:
+            logger.warning(
+                "No pricing entry for model '%s': this run will report $0.00 and "
+                "the $%.2f budget cannot be enforced.",
+                name,
+                self.max_budget,
+            )
+            self._print_pricing(f"{name}: no pricing available, cost tracking is off.")
+            return
+
+        rows: list[tuple[str, float, str]] = [
+            ("input", info.input_price_per_1M, ""),
+            ("output", info.output_price_per_1M, ""),
+        ]
+        # A ``None`` cache price is not free: ``calculate_cost`` bills it
+        # at the uncached input rate.
+        for label, price in (
+            ("cache read", info.cache_read_price_per_1M),
+            ("cache write", info.cache_write_price_per_1M),
+            ("cache write 1h", info.cache_write_1h_price_per_1M),
+        ):
+            if price is not None:
+                rows.append((label, price, ""))
+            elif label != "cache write 1h":
+                rows.append((label, info.input_price_per_1M, "billed as input"))
+
+        width = max(len(label) for label, _, _ in rows)
+        lines = [f"Pricing for {name} (USD per 1M tokens):"]
+        lines += [
+            f"  {label:<{width}}  {_format_price(price)}"
+            + (f"  ({note})" if note else "")
+            for label, price, note in rows
+        ]
+        tier = get_long_context_pricing(name)
+        if tier is not None:
+            threshold, tier_input, tier_output, tier_cached = tier
+            lines.append(
+                f"  above {threshold:,} tokens: input {_format_price(tier_input)}, "
+                f"output {_format_price(tier_output)}, "
+                f"cache read {_format_price(tier_cached)}"
+            )
+        lines.append(f"  context: {info.context_length:,} tokens")
+
+        if not info.input_price_per_1M and not info.output_price_per_1M:
+            logger.warning(
+                "Model '%s' is priced at zero: every step will report $0.00, so the "
+                "$%.2f budget cannot stop this run. Subscription-billed endpoints "
+                "and models missing provider pricing both look like this.",
+                name,
+                self.max_budget,
+            )
+            lines.append("  WARNING: zero pricing, the budget limit cannot be enforced")
+
+        self._print_pricing("\n".join(lines))
+
+    def _print_pricing(self, text: str) -> None:
+        """Surface the pricing report on the printer, or the log without one."""
+        if self.printer:
+            self.printer.print(text, type="usage_info")
+        else:
+            logger.info(text)
 
     def _get_wrapup_notice(self) -> str:
         """Return the wrap-up advice, or an empty string when not yet due."""
