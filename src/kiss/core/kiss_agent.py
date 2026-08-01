@@ -53,6 +53,17 @@ _NON_RETRYABLE_PHRASES = (
 )
 MAX_CONSECUTIVE_ERRORS = 3
 MAX_CONSECUTIVE_NO_TOOL_CALLS = 2
+
+#: Appended to the model's usage line once a run is nearly out of steps,
+#: after a generic "N steps left" prefix.  Domain-specific advice belongs
+#: in the consumer's override (``KISSAgent.wrapup_notice``); the default
+#: only covers what is true of any agent hitting its step limit.
+DEFAULT_WRAPUP_NOTICE = (
+    "Stop starting new work and consolidate what you already have: finish "
+    "anything you left half-done, then return your final answer. Running out "
+    "of steps is not a reason to lower your standards, weaken a check, or "
+    "leave something broken behind."
+)
 #: How many times a run may recover from a provider-side output-token
 #: cut-off before giving up.  Kept low: if shrinking the turn twice does
 #: not help, the step is genuinely too large for the model's cap.
@@ -130,6 +141,12 @@ class KISSAgent(Base):
         # executor's own ``budget_used`` never sees.  The hook raises
         # :class:`KISSError` when the parent's budget is exceeded.
         self.budget_check_hook: Callable[[], None] | None = None
+        # Number of remaining steps at which the model starts being told
+        # to wrap up.  0 disables the notice entirely.
+        self.wrapup_steps: int = 0
+        # Advice delivered with that notice.  Consumers override this to
+        # say what "wrapping up" means for their task.
+        self.wrapup_notice: str = DEFAULT_WRAPUP_NOTICE
 
     def _reset(
         self,
@@ -530,7 +547,9 @@ class KISSAgent(Base):
         )
         self._update_tokens_and_budget_from_response(response)
         usage_info = self._get_usage_info_string()
-        self.model.set_usage_info_for_messages(usage_info)
+        # The wrap-up advice goes to the model only: it would swamp the
+        # printer's one-line usage readout.
+        self.model.set_usage_info_for_messages(usage_info + self._get_wrapup_notice())
         if self.printer:
             self.printer.print(
                 usage_info,
@@ -779,6 +798,17 @@ class KISSAgent(Base):
         except Exception:  # pragma: no cover
             logger.debug("Exception caught", exc_info=True)
             return f"Steps: {self.step_count}/{self.max_steps}"
+
+    def _get_wrapup_notice(self) -> str:
+        """Return the wrap-up advice, or an empty string when not yet due."""
+        if self.wrapup_steps <= 0 or not self.wrapup_notice:
+            return ""
+        remaining = max(self.max_steps - self.step_count, 0)
+        # The notice rides the NEXT request, so trigger one step early to
+        # actually warn the model for ``wrapup_steps`` turns.
+        if remaining > self.wrapup_steps:
+            return ""
+        return f"\n\nOnly {remaining} steps left. {self.wrapup_notice}"
 
     def finish(self, result: str) -> str:
         """
