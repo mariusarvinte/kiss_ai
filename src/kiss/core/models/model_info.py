@@ -1086,6 +1086,36 @@ def _gemini_long_context_prices(
     return None
 
 
+def get_model_pricing(model_name: str) -> ModelInfo | None:
+    """Return the entry :func:`calculate_cost` will bill ``model_name`` with.
+
+    Args:
+        model_name: Name of the model (with or without provider prefix).
+
+    Returns:
+        ModelInfo | None: The pricing entry, or ``None`` when the model is
+            unknown and no cost can be computed for it.
+    """
+    return MODEL_INFO.get(model_name) or MODEL_INFO.get(
+        _strip_provider_prefix(model_name)
+    )
+
+
+def get_long_context_pricing(model_name: str) -> tuple[int, float, float, float] | None:
+    """Return ``(threshold, input, output, cached)`` prices above ``threshold``.
+
+    Args:
+        model_name: Name of the model (with or without provider prefix).
+
+    Returns:
+        tuple | None: The long-context tier, or ``None`` when the model is
+            billed at one flat rate.
+    """
+    return _openai_long_context_prices(model_name) or _gemini_long_context_prices(
+        model_name
+    )
+
+
 def calculate_cost(
     model_name: str,
     num_input_tokens: int,
