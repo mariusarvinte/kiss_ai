@@ -14,7 +14,12 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kiss.core.base import Base
-from kiss.core.kiss_error import BudgetExceededError, KISSError, ModelRefusalError
+from kiss.core.kiss_error import (
+    BudgetExceededError,
+    KISSError,
+    ModelOutputTruncatedError,
+    ModelRefusalError,
+)
 from kiss.core.models.model import Attachment
 from kiss.core.models.model_info import calculate_cost, get_max_context_length, model
 from kiss.core.utils import substitute_prompt_args
@@ -48,6 +53,28 @@ _NON_RETRYABLE_PHRASES = (
 )
 MAX_CONSECUTIVE_ERRORS = 3
 MAX_CONSECUTIVE_NO_TOOL_CALLS = 2
+#: How many times a run may recover from a provider-side output-token
+#: cut-off before giving up.  Kept low: if shrinking the turn twice does
+#: not help, the step is genuinely too large for the model's cap.
+MAX_TRUNCATED_RESPONSES = 2
+
+#: Injected after a :class:`ModelOutputTruncatedError` so the retried step
+#: produces a smaller turn.  Reasoning tokens count against the same cap,
+#: so the message targets deliberation as well as tool payloads.
+OUTPUT_TRUNCATED_RETRY_MSG = (
+    "**The provider killed your last response: you tried to generate so much "
+    "output in one turn that you hit the hard output limit. Everything you "
+    "produced was discarded, so that step cost budget and achieved nothing.**\n"
+    "\n"
+    "Retry the same step, but keep the turn small:\n"
+    "- Reason briefly, then act. Long deliberation counts against the same limit.\n"
+    "- Do not rewrite a whole file. Writing a file you already have forces you to "
+    "regenerate everything in it, and a truncated write destroys it.\n"
+    "- Append to existing files instead, e.g. a shell heredoc "
+    "(`cat >> <file> << 'EOF'` ... `EOF`), adding one small piece at a time.\n"
+    "- Prefer a surgical edit with the smallest old/new text that does the job.\n"
+    "- Make one small tool call, and never echo file contents back to yourself.\n"
+)
 
 
 class _EmptyModelResponseError(KISSError):
@@ -155,6 +182,7 @@ class KISSAgent(Base):
         self.budget_used = 0.0
         self.run_start_timestamp = int(time.time())
         self._consecutive_no_tool_calls = 0
+        self._truncated_responses = 0
         # Saved so ``_try_switch_to_fallback`` can rebuild the model
         # (preserving ``base_url``/``api_key`` overrides) when a
         # non-retryable model error triggers a fallback swap.
@@ -412,6 +440,25 @@ class KISSAgent(Base):
                     return result
             except KISSError as e:  # pragma: no cover – requires model to fail mid-step
                 logger.debug("Exception caught", exc_info=True)
+                if isinstance(e, ModelOutputTruncatedError):
+                    # The provider stopped generating at the output-token
+                    # cap, so the partial turn was discarded.  The step
+                    # itself is fine — retry it asking for less output.
+                    self._truncated_responses += 1
+                    if self._truncated_responses <= MAX_TRUNCATED_RESPONSES:
+                        logger.warning(
+                            "Response truncated by the provider (%s); retry %d/%d.",
+                            e,
+                            self._truncated_responses,
+                            MAX_TRUNCATED_RESPONSES,
+                        )
+                        self._add_message("user", OUTPUT_TRUNCATED_RETRY_MSG)
+                        self.model.add_message_to_conversation(
+                            "user", OUTPUT_TRUNCATED_RETRY_MSG
+                        )
+                        consecutive_errors = 0
+                        continue
+                    raise
                 if isinstance(e, _EmptyModelResponseError | ModelRefusalError):
                     # ModelRefusalError: the provider's safety layer refused
                     # the request (stop_reason="refusal", empty content —

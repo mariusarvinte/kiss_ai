@@ -46,3 +46,19 @@ class ModelRefusalError(KISSError):
     ``KISSAgent._run_agentic_loop`` immediately switches to the registered
     fallback model (see ``MODEL_INFO.json``) when one exists.
     """
+
+
+class ModelOutputTruncatedError(KISSError):
+    """Raised when the provider cut a response off at the output-token cap.
+
+    The Responses API terminates such a response with
+    ``incomplete_details.reason == "max_output_tokens"``.  The partial
+    ``output`` must never be used — a half-formed
+    ``function_call.arguments`` string is unparseable — but unlike a
+    refusal the request is not deterministically doomed: the same step
+    succeeds once the model emits less in a single turn, since reasoning
+    tokens count against the same cap.  A distinct type therefore lets
+    ``KISSAgent._run_agentic_loop`` retry the step while instructing the
+    model to make smaller, append-style edits, instead of aborting the
+    whole run.
+    """
