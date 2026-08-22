@@ -59,6 +59,8 @@ _NON_RETRYABLE_PHRASES = (
 )
 MAX_CONSECUTIVE_ERRORS = 3
 MAX_CONSECUTIVE_NO_TOOL_CALLS = 2
+#: A run may only finish once this percentage of its step budget has been used.
+FINISH_STEP_THRESHOLD_PERCENT = 90
 
 #: Appended to the model's usage line once a run is nearly out of steps,
 #: after a generic "N steps left" prefix.  Domain-specific advice belongs
@@ -349,9 +351,16 @@ class KISSAgent(Base):
             tools.append(self.finish)
 
         self._add_functions(tools)
-        self._cached_tools_schema = self.model._build_openai_tools_schema(
-            self.function_map
-        )
+        self._cached_tools_schema = self._build_tools_schema()
+
+    def _build_tools_schema(self) -> list[dict[str, Any]]:
+        """Build the tool schema, including the run-specific finish threshold."""
+        tools_schema = self.model._build_openai_tools_schema(self.function_map)
+        for tool_schema in tools_schema:
+            function_schema = tool_schema.get("function", {})
+            if function_schema.get("name") == "finish":
+                function_schema["description"] = self._finish_tool_description()
+        return tools_schema
 
     def _run_non_agentic(self) -> str:
         """Run a single generation without tools.
@@ -439,9 +448,7 @@ class KISSAgent(Base):
         self.model = new_model
         old_name = self.model_name
         self.model_name = new_name
-        self._cached_tools_schema = self.model._build_openai_tools_schema(
-            self.function_map
-        )
+        self._cached_tools_schema = self._build_tools_schema()
         self._fallback_used = True
         if self.printer:
             self.printer.print(
@@ -580,12 +587,15 @@ class KISSAgent(Base):
         # Enforce the budget on the very response that exceeded it:
         # without this, an over-budget response would still execute a
         # full round of (potentially very expensive) tool calls and only
-        # stop at the top of the NEXT step.  When the response contains
-        # ONLY ``finish`` calls the agent is already stopping — let it
-        # through so the final result is returned instead of discarded.
+        # stop at the top of the NEXT step. When the response contains
+        # ONLY currently permitted ``finish`` calls, the agent is already
+        # stopping — let it through so the final result is returned instead
+        # of discarded. A premature ``finish`` remains subject to the check.
         # A mixed finish + non-finish response is still checked, so the
         # finish call cannot become a loophole for extra tool execution.
-        if function_calls and any(fc["name"] != "finish" for fc in function_calls):
+        if function_calls and any(
+            fc["name"] != "finish" or not self._can_finish() for fc in function_calls
+        ):
             self._check_limits()
 
         if not function_calls:
@@ -639,14 +649,14 @@ class KISSAgent(Base):
             args_str = ", ".join(f"{k}={v!r}" for k, v in _call_args(fc).items())
             call_reprs.append(f"```python\n{name}({args_str})\n```")
             function_results.append((name, {"result": response_str}))
-            if name == "finish":
+            if name == "finish" and self._can_finish():
                 finish_result = response_str
             else:
                 # A tool such as ``run_parallel`` can attribute a large
                 # amount of sub-agent spend to the relentless parent.
-                # Re-check immediately after EVERY non-finish tool so a
-                # later tool from this same response cannot run after the
-                # parent budget has already been exhausted.
+                # Re-check immediately after EVERY non-terminal tool result
+                # so a later tool from this same response cannot run after
+                # the parent budget has already been exhausted.
                 self._check_limits()
 
         model_content = (
@@ -700,9 +710,14 @@ class KISSAgent(Base):
 
         is_error = False
         try:
-            if function_name not in self.function_map:  # pragma: no cover
+            if function_name == "finish" and not self._can_finish():
+                function_response = self._finish_unavailable_message()
+            elif function_name not in self.function_map:  # pragma: no cover
                 raise KISSError(f"Function {function_name} is not a registered tool")
-            function_response = str(self.function_map[function_name](**function_args))
+            else:
+                function_response = str(
+                    self.function_map[function_name](**function_args)
+                )
         except BudgetExceededError:
             # Budget exhaustion is a hard stop, not a recoverable tool
             # failure.  Propagate it instead of converting it into text
@@ -901,14 +916,38 @@ class KISSAgent(Base):
             return ""
         return f"\n\nOnly {remaining} steps left. {self.wrapup_notice}"
 
+    def _finish_step_threshold(self) -> int:
+        """Return the first step on which :meth:`finish` may succeed."""
+        max_steps = max(getattr(self, "max_steps", 100), 0)
+        return (max_steps * FINISH_STEP_THRESHOLD_PERCENT + 99) // 100
+
+    def _can_finish(self) -> bool:
+        """Return whether enough of the step budget has been exhausted."""
+        return self.step_count >= self._finish_step_threshold()
+
+    def _finish_unavailable_message(self) -> str:
+        """Return feedback for a premature :meth:`finish` call."""
+        return (
+            "This tool can only be called after "
+            f"{self._finish_step_threshold()} steps are exhausted"
+        )
+
+    def _finish_tool_description(self) -> str:
+        """Return the run-specific description exposed to the model."""
+        return (
+            "Finish with the final answer. This tool can only be called after "
+            f"{self._finish_step_threshold()} steps are exhausted."
+        )
+
     def finish(self, result: str) -> str:
-        """
-        The agent must call this function with the final answer to the task.
+        """This tool can only be called after 90% of the steps are exhausted.
 
         Args:
             result (str): The result generated by the agent.
 
         Returns:
-            Returns the result of the agent's task.
+            The task result, or feedback when the call is premature.
         """
+        if not self._can_finish():
+            return self._finish_unavailable_message()
         return result
