@@ -461,11 +461,12 @@ class CodexModel(CLITextModel):
         """Extract token counts from the Codex CLI response dict.
 
         Codex reports ``input_tokens`` (total prompt tokens, including
-        cached), ``cached_input_tokens`` (subset that was cache-served),
-        and ``output_tokens`` (which already includes
-        ``reasoning_output_tokens``).  KISS expects ``input_tokens`` to
-        exclude cache-read tokens, so we subtract.  Codex provides no
-        cache-write count.
+        cached), ``cached_input_tokens`` (the cache-read subset),
+        ``cache_write_input_tokens`` (the cache-write subset), and
+        ``output_tokens`` (which already includes
+        ``reasoning_output_tokens``). KISS keeps those input categories
+        disjoint so cached tokens are counted exactly once and priced in
+        the correct tier.
 
         Args:
             response: The dict returned by :meth:`generate`.
@@ -475,13 +476,22 @@ class CodexModel(CLITextModel):
         """
         if not isinstance(response, dict):
             return 0, 0, 0, 0
-        usage = response.get("usage", {})
-        total_input = usage.get("input_tokens", 0)
-        cache_read = usage.get("cached_input_tokens", 0)
-        non_cached_input = max(total_input - cache_read, 0)
+        usage = response.get("usage")
+        if not isinstance(usage, dict):
+            return 0, 0, 0, 0
+        total_input = usage.get("input_tokens", 0) or 0
+        cache_read = (
+            usage.get("cached_input_tokens", usage.get("cache_read_input_tokens", 0))
+            or 0
+        )
+        cache_write = (
+            usage.get("cache_write_input_tokens", usage.get("cache_write_tokens", 0))
+            or 0
+        )
+        non_cached_input = max(total_input - cache_read - cache_write, 0)
         return (
             non_cached_input,
-            usage.get("output_tokens", 0),
+            usage.get("output_tokens", 0) or 0,
             cache_read,
-            0,
+            cache_write,
         )
